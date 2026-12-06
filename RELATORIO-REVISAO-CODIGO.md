@@ -443,3 +443,81 @@ Executar a página de testes publicada e obter aprovação em todos os casos, de
 ### Nota de verificação operacional — 15/11/2026
 - Os registros de CI 67/68/70/72 citados nos aditamentos intermediários foram falhas dos novos testes estáticos; os padrões foram corrigidos. O resultado final relevante da branch #16 é o run 75 (27/27) e o run 76 (documentação), ambos aprovados.
 - A saúde do serviço auxiliar conversor-sanba-protection no Render não foi confirmada neste ciclo: a listagem de workspaces exige seleção interativa, indisponível nesta execução não interativa. O endpoint /health não foi chamado.
+
+
+### Revisão de continuidade — 22/11/2026
+- Estado do GitHub conferido diretamente: branch principal `main`, commit mais recente `83432b158dfd580871ae27a59e186f8144844751`. Os workflows `Quality checks` e `pages build and deployment` desse commit concluíram com sucesso em 15/11/2026 (runs [43769253308](https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/43769253308) e [43769252994](https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/43769252994)). Isso confirma CI e build do Pages, não QA visual no navegador.
+- PRs abertas observadas: #1 (draft, checkout Stripe de teste isolado), #15 (draft, idioma; `mergeable=false`), #16 (draft, hardening; `mergeable=true`). PR #14 está fechada/mesclada. Nenhuma PR de pagamento/segurança foi mesclada nesta revisão.
+- A auditoria dos 13 HTMLs confirmou uma referência a `idiomas.js` em cada página operacional e CSP compatível com os domínios do Google Translate nas páginas que definem CSP. Isso comprova carregamento do controlador, não a tradução efetiva do conteúdo.
+- A PR #15 mantém uma mudança útil e restrita: não carregar Google Website Translator quando o idioma efetivo é português; carregar o serviço apenas para inglês/espanhol. A PR estava baseada em commit antigo e marcada como não mesclável no momento da consulta. Para evitar tocar em autenticação/pagamentos ou tentar mesclar uma branch conflitante, foi criada a branch de continuidade `maintenance/language-controller-qa-20261122` a partir do `main`, reaplicando apenas `idiomas.js` e os testes de idioma.
+- Nesta branch foram adicionados testes de regressão para percorrer as 13 páginas: exatamente um controlador compartilhado, seletor apenas na página principal, português sem carregar serviço externo e inglês carregando um único tradutor com cookie persistido. Esses testes são simulações de inicialização e inspeção estática; não comprovam a tradução visual do Google nem navegação real.
+- Supabase consultado em modo somente leitura em 22/11/2026: projeto `conversor-sanba` permanece `ACTIVE_HEALTHY`; histórico de migrações continua até `20261101225353_add_product_entitlements_source_order_index`. As duas migrações de 10/11 propostas na PR #16 não aparecem no histórico e não foram aplicadas.
+- Security Advisor atualizado: três avisos INFO de RLS sem políticas próprias em `bot_rate_limits`, `reseller_invites` e `revenue_orders`; proteção nativa contra senhas vazadas continua desativada (WARN). Performance Advisor continua listando sete índices não utilizados (INFO); Health Advisor sem alertas. Nenhuma política, privilégio, dado, índice ou migração foi alterado.
+- Funções Edge implantadas continuam nas versões observadas anteriormente: `create-stripe-plan-checkout` v10, `create-stripe-product-checkout` v4, `verify-product-payment` v1, `stripe-revenue-webhook` v11, `create-checkout` v9, `mercadopago-webhook` v8 e `manage-revenue-orders` v8.
+- A leitura do código implantado confirmou que `manage-revenue-orders` ainda aceita `whatsapp_manual` e permite ao Desenvolvedor alterar o estado para `payment_confirmed`/`delivered`, mas não cria `product_entitlements`. O gate privado da PR #16 exige entitlement ativo e pedido confirmado por Stripe. A função implantada não tem fonte correspondente em `supabase/functions/manage-revenue-orders/index.ts` no repositório. Esse fluxo permanece incompatível e bloqueia o lançamento dos produtos digitais privados.
+- O checkout Stripe implantado continua exigindo `sk_live_`; nenhum segredo foi lido ou alterado. Na PR #16, o checkout de planos cria novo pedido antes de gerar a chave `Idempotency-Key` derivada desse novo ID; cada repetição recebe ID diferente. O checkout de produto não envia `Idempotency-Key`. O limite de tentativas recentes é rate limit, não deduplicação. Não foram criadas sessões, cobranças ou alterações de pagamento.
+- Nenhum QA visual/funcional em navegador foi possível nesta execução. Cadastro/login/logout, recuperação de sessão, pedidos reais de teste, convites/aprovação, níveis Comum/Ouro/Diamante/Desenvolvedor, tradução visual em inglês/espanhol, checkout Stripe test, Pix, webhook concorrente, reembolso/disputa e entrega privada continuam pendentes.
+- Nesta revisão, as únicas alterações de código feitas foram na branch de continuidade de idioma; não houve alteração em `main`, publicação no Pages, deploy de Edge Function, migração, troca de chave ou mudança de permissão. O CI da nova PR ainda precisa executar antes de qualquer decisão de merge.
+
+**Estado em 22/11/2026:** o repositório principal mantém os checks automatizados verdes, mas o site não está certificado como completo nem pronto para produção. Manter PRs #1 e #16 em draft; concluir QA real das 13 páginas e resolver idempotência e compatibilidade de pedidos manuais/licenças antes de qualquer liberação de pagamento/conteúdo privado.
+
+
+### Resultado do CI da branch de continuidade — 22/11/2026
+- A PR #17 foi aberta a partir do commit atual de `main` (`83432b158dfd580871ae27a59e186f8144844751`) para evitar a base antiga/conflictante da PR #15. A PR #17 permanece draft e, na última consulta, estava marcada como mergeable.
+- O workflow `Quality checks` executou na PR #17, run [45077974866](https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/45077974866), e terminou com sucesso: setup Node 20, `npm test` e `npm run check:js` aprovados. Isso valida os testes automatizados da branch, não a tradução visual do Google em navegador real.
+- Consulta SQL somente leitura em 22/11 confirmou que `anon` e `authenticated` não têm grants diretos para `bot_rate_limits`, `reseller_invites` e `revenue_orders`; as três continuam com RLS habilitado e sem políticas próprias (Advisor INFO). `recharge_orders` ainda concede UPDATE em nível de tabela a `authenticated`, limitado pela política RLS `Active developers can update recharge orders`; a restrição de colunas proposta na migração da PR #16 ainda não está aplicada. Não alterei grants nem políticas.
+- `product_entitlements` tem grants de escrita para authenticated, mas a leitura das políticas mostra apenas a política de SELECT do próprio usuário; RLS continua bloqueando operações sem política de escrita. Não foram criadas permissões ou políticas adicionais.
+- O site publicado não foi acessível pela ferramenta de navegação nesta execução. Não há evidência de teste visual, de tradução real, de login ou de checkout. Nenhum deploy do Pages ou do Supabase foi feito a partir da PR #17.
+
+
+### Correção de status das PRs — 22/11/2026
+- PR #15 foi encerrada sem merge em 22/11/2026 por estar baseada em commit antigo e ter sido substituída pela PR #17, que parte do `main` atual. O código da melhoria de idioma foi reaplicado na PR #17; a PR #17 permanece draft.
+- PR #17: CI aprovado no run 45077974866 para o commit de código `ce34f28`. O commit posterior `eecb43a` alterou somente este relatório; não foi apresentado novo run para esse commit documental.
+- A PR #16 permanece draft, sem merge/deploy. O código de checkout e hardening ainda requer correção de idempotência, alinhamento do fluxo manual com entitlements e homologação completa.
+
+
+### Revisão de continuidade — 29/11/2026
+- Estado do repositório consultado novamente pela API do GitHub. A branch `main` permanece no commit `83432b158dfd580871ae27a59e186f8144844751`; não houve novo commit na branch principal desde 15/11. O último build de GitHub Pages observado continua sendo o run [43769252994](https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/43769252994), concluído com sucesso em 15/11. Não há evidência de publicação posterior.
+- PR #17 permanece aberta em draft, base `main`, head `c58d287f40e547c7f1a47a7ecf17eaba55bc52f2`, mergeable segundo o snapshot do GitHub. O workflow mais recente para esse head, [run 45078104064](https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/45078104064), terminou `success`. Os testes de tradução continuam simulando DOM/cookies e verificando presença do controlador nas 13 páginas; não executam o tradutor Google real, não validam conteúdo dinâmico e não equivalem a QA visual em Android/desktop.
+- PR #16 continua aberta em draft e sem merge. O diff é extenso (32 arquivos) e declara dependências operacionais para homologação, bucket privado e Stripe em modo teste. Não foi mesclada nem implantada.
+- O projeto Supabase `conversor-sanba` foi consultado em modo somente leitura e continua `ACTIVE_HEALTHY`, região `us-east-1`. Health Advisor retornou zero alertas. Security Advisor ainda retorna três avisos INFO de RLS habilitado sem políticas próprias (`bot_rate_limits`, `reseller_invites`, `revenue_orders`) e um WARN de proteção nativa contra senhas vazadas desativada. Não alterei configurações, políticas, privilégios ou dados.
+- O histórico de migrações do banco continua terminando em `20261101225353_add_product_entitlements_source_order_index`. As migrações propostas pela PR #16 não aparecem como aplicadas. Nenhuma migration foi executada neste ciclo.
+- Lista atual de Edge Functions ativas consultada: `create-stripe-product-checkout` v4, `stripe-revenue-webhook` v11, `manage-customer-orders` v9, `create-checkout` v9, `download-kit-divulgacao` v2, `mercadopago-webhook` v8, `login-by-username` v15, `verify-product-payment` v1, `create-customer-order` v11, `create-stripe-plan-checkout` v10, `manage-revenue-orders` v8, `manage-developer-console` v6 e `manage-reseller-invites` v6. Todas retornaram status ACTIVE; isso não comprova o comportamento funcional nem a segurança de cada rota.
+- Reconfirmei no código versionado que existe fonte para checkout Stripe e webhook, mas não há `supabase/functions/manage-revenue-orders/index.ts` em `main`. A função ativa `manage-revenue-orders` v8 continua, portanto, sem fonte correspondente versionada no caminho convencional do repositório. Essa divergência reduz a reprodutibilidade de auditoria e precisa ser resolvida antes de alterar o fluxo manual.
+- A tentativa de abrir o site publicado pelo navegador de pesquisa não teve acesso à URL. Também não foi possível clonar o repositório no ambiente local por falha de resolução de `github.com`. Por isso, não foi executado Playwright/browser real nem repetido localmente `npm test` nesta sessão; os resultados de CI foram consultados diretamente no GitHub.
+- Nenhuma cobrança, sessão de checkout, pedido, migração, deploy, troca de chave, mudança de permissão ou merge foi realizado neste ciclo. Nenhuma alteração de código foi necessária; apenas este registro de auditoria foi acrescentado à branch da PR #17.
+
+**Estado em 29/11/2026:** manter PRs #16 e #17 em draft. O CI da PR #17 está verde, mas falta validação real do tradutor nas 13 páginas. No Supabase, habilitar a proteção nativa contra senhas vazadas exige uma mudança controlada no painel Auth. Antes de liberar os produtos privados, versionar e revisar a implementação ativa de `manage-revenue-orders` e reconciliar pedidos manuais com `product_entitlements`. Checkout segue bloqueado para produção até corrigir idempotência e homologar Stripe em modo test.
+
+### Auditoria automatizada — 06/12/2026
+
+#### Estado confirmado no GitHub
+- Repositório público ativo; branch padrão `main`; último push observado em 29/11/2026 às 22:35 UTC.
+- `main` permanece no commit `83432b158dfd580871ae27a59e186f8144844751` (15/11/2026). Não há commit novo em `main` desde essa revisão.
+- PRs abertas confirmadas: #1 (Stripe de teste, draft), #16 (hardening de segurança/pagamentos, draft) e #17 (idiomas nas 13 páginas, draft). PR #17 aponta para `main` nesse SHA; PR #16 aponta para uma base anterior diferente, portanto requer atualização/revisão de divergências antes de qualquer avaliação de merge.
+- PR #17 head: `3019ae7702721f66d3a3f8dff3ffa55c75c5730d`. O run mais recente observado para esse SHA é Quality checks #46318644688, concluído com sucesso em 29/11/2026. Isso confirma CI para o head atual da PR, não QA visual real.
+- O último Pages build/deployment observado é o run #43769252994, sucesso em 15/11/2026, para o SHA de `main`. Não foi observado deploy posterior.
+
+#### Arquivos e testes
+- A árvore completa do repositório foi consultada. Estão presentes `idiomas.js`, `tests/navigation-and-language.test.js`, `package.json` e fontes de algumas Edge Functions de pedidos e Stripe.
+- A PR #17 declara testes simulados para as 13 páginas e o CI do seu head atual está verde. Os testes não comprovam tradução visual do Google Translate, comportamento de elementos dinâmicos nem navegação real em Android/desktop.
+- A árvore do repositório confirma fontes para `create-stripe-plan-checkout`, `create-stripe-product-checkout`, `stripe-revenue-webhook`, `create-customer-order` e `manage-customer-orders`. A função `manage-revenue-orders` continua sem fonte correspondente no caminho convencional informado nas revisões anteriores; não foi possível verificar sua implementação implantada nesta execução.
+
+#### Bloqueadores mantidos — segurança e pagamentos
+- PR #16 continua draft. Seu próprio texto exige homologação coordenada (backup, migrations em ambiente de teste, bucket privado e material de conteúdo, Edge Functions e secrets Stripe de teste) antes de merge/deploy. Não foi executada essa homologação.
+- As últimas observações registradas no relatório sobre versões implantadas, chave `sk_live_`, preço divergente, ausência de tratamento completo de reembolso/disputa, deduplicação insuficiente e incompatibilidade entre pedidos manuais e `product_entitlements` não foram revalidadas no backend nesta execução. Devem ser tratadas como riscos previamente identificados ainda não liberados, não como uma nova inspeção de produção em 06/12.
+- A proteção nativa contra senhas comprometidas e os avisos de RLS descritos na última consulta ao Supabase permanecem pendentes de confirmação atual. Nenhuma consulta ao Supabase foi executada nesta rodada; não se declara o estado atual do banco ou Auth.
+
+#### Alterações desta rodada
+- Atualizado este relatório na branch da PR #17 com o estado verificável do GitHub em 06/12/2026.
+- Nenhuma alteração funcional, merge, deploy, migração, mudança de RLS/permissões, leitura ou alteração de secrets, criação de checkout ou cobrança foi realizada.
+
+#### Próximo passo seguro
+1. Em ambiente de homologação separado, reconciliar a base da PR #16 com o `main` atual e revisar o diff completo antes de novos testes.
+2. Corrigir e provar deduplicação estável de checkout e definir o fluxo autorizado de pedidos manuais/licenças privadas.
+3. Executar testes Stripe exclusivamente com `STRIPE_MODE=test` e `sk_test_`, cobrindo cartão, Pix assíncrono, webhook duplicado, valor/plano divergente, cancelamento, reembolso e disputa.
+4. Confirmar no Supabase Auth a proteção contra senhas vazadas e testar RLS/UPDATE de `recharge_orders` sem ampliar privilégios.
+5. Fazer QA visual real das 13 páginas em português, inglês e espanhol, incluindo conteúdo dinâmico, navegação e viewport Android/desktop.
+6. Só então considerar tirar as PRs de draft. Não mesclar nem implantar mudanças de segurança/pagamento antes desses critérios.
+
+**Conclusão em 06/12/2026:** a PR #17 tem CI aprovado no head atual, mas o site publicado continua no `main` de 15/11/2026. QA visual, autenticação ponta a ponta, pedidos, níveis, homologação de pagamentos e validação atual do Supabase continuam pendentes. O projeto não está certificado como completo ou pronto para produção.
