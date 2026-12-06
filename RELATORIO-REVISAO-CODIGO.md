@@ -488,3 +488,36 @@ Executar a página de testes publicada e obter aprovação em todos os casos, de
 - Nenhuma cobrança, sessão de checkout, pedido, migração, deploy, troca de chave, mudança de permissão ou merge foi realizado neste ciclo. Nenhuma alteração de código foi necessária; apenas este registro de auditoria foi acrescentado à branch da PR #17.
 
 **Estado em 29/11/2026:** manter PRs #16 e #17 em draft. O CI da PR #17 está verde, mas falta validação real do tradutor nas 13 páginas. No Supabase, habilitar a proteção nativa contra senhas vazadas exige uma mudança controlada no painel Auth. Antes de liberar os produtos privados, versionar e revisar a implementação ativa de `manage-revenue-orders` e reconciliar pedidos manuais com `product_entitlements`. Checkout segue bloqueado para produção até corrigir idempotência e homologar Stripe em modo test.
+
+### Auditoria automatizada — 06/12/2026
+
+#### Estado confirmado no GitHub
+- Repositório público ativo; branch padrão `main`; último push observado em 29/11/2026 às 22:35 UTC.
+- `main` permanece no commit `83432b158dfd580871ae27a59e186f8144844751` (15/11/2026). Não há commit novo em `main` desde essa revisão.
+- PRs abertas confirmadas: #1 (Stripe de teste, draft), #16 (hardening de segurança/pagamentos, draft) e #17 (idiomas nas 13 páginas, draft). PR #17 aponta para `main` nesse SHA; PR #16 aponta para uma base anterior diferente, portanto requer atualização/revisão de divergências antes de qualquer avaliação de merge.
+- PR #17 head: `3019ae7702721f66d3a3f8dff3ffa55c75c5730d`. O run mais recente observado para esse SHA é Quality checks #46318644688, concluído com sucesso em 29/11/2026. Isso confirma CI para o head atual da PR, não QA visual real.
+- O último Pages build/deployment observado é o run #43769252994, sucesso em 15/11/2026, para o SHA de `main`. Não foi observado deploy posterior.
+
+#### Arquivos e testes
+- A árvore completa do repositório foi consultada. Estão presentes `idiomas.js`, `tests/navigation-and-language.test.js`, `package.json` e fontes de algumas Edge Functions de pedidos e Stripe.
+- A PR #17 declara testes simulados para as 13 páginas e o CI do seu head atual está verde. Os testes não comprovam tradução visual do Google Translate, comportamento de elementos dinâmicos nem navegação real em Android/desktop.
+- A árvore do repositório confirma fontes para `create-stripe-plan-checkout`, `create-stripe-product-checkout`, `stripe-revenue-webhook`, `create-customer-order` e `manage-customer-orders`. A função `manage-revenue-orders` continua sem fonte correspondente no caminho convencional informado nas revisões anteriores; não foi possível verificar sua implementação implantada nesta execução.
+
+#### Bloqueadores mantidos — segurança e pagamentos
+- PR #16 continua draft. Seu próprio texto exige homologação coordenada (backup, migrations em ambiente de teste, bucket privado e material de conteúdo, Edge Functions e secrets Stripe de teste) antes de merge/deploy. Não foi executada essa homologação.
+- As últimas observações registradas no relatório sobre versões implantadas, chave `sk_live_`, preço divergente, ausência de tratamento completo de reembolso/disputa, deduplicação insuficiente e incompatibilidade entre pedidos manuais e `product_entitlements` não foram revalidadas no backend nesta execução. Devem ser tratadas como riscos previamente identificados ainda não liberados, não como uma nova inspeção de produção em 06/12.
+- A proteção nativa contra senhas comprometidas e os avisos de RLS descritos na última consulta ao Supabase permanecem pendentes de confirmação atual. Nenhuma consulta ao Supabase foi executada nesta rodada; não se declara o estado atual do banco ou Auth.
+
+#### Alterações desta rodada
+- Atualizado este relatório na branch da PR #17 com o estado verificável do GitHub em 06/12/2026.
+- Nenhuma alteração funcional, merge, deploy, migração, mudança de RLS/permissões, leitura ou alteração de secrets, criação de checkout ou cobrança foi realizada.
+
+#### Próximo passo seguro
+1. Em ambiente de homologação separado, reconciliar a base da PR #16 com o `main` atual e revisar o diff completo antes de novos testes.
+2. Corrigir e provar deduplicação estável de checkout e definir o fluxo autorizado de pedidos manuais/licenças privadas.
+3. Executar testes Stripe exclusivamente com `STRIPE_MODE=test` e `sk_test_`, cobrindo cartão, Pix assíncrono, webhook duplicado, valor/plano divergente, cancelamento, reembolso e disputa.
+4. Confirmar no Supabase Auth a proteção contra senhas vazadas e testar RLS/UPDATE de `recharge_orders` sem ampliar privilégios.
+5. Fazer QA visual real das 13 páginas em português, inglês e espanhol, incluindo conteúdo dinâmico, navegação e viewport Android/desktop.
+6. Só então considerar tirar as PRs de draft. Não mesclar nem implantar mudanças de segurança/pagamento antes desses critérios.
+
+**Conclusão em 06/12/2026:** a PR #17 tem CI aprovado no head atual, mas o site publicado continua no `main` de 15/11/2026. QA visual, autenticação ponta a ponta, pedidos, níveis, homologação de pagamentos e validação atual do Supabase continuam pendentes. O projeto não está certificado como completo ou pronto para produção.
