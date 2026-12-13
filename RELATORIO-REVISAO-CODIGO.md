@@ -521,3 +521,29 @@ Executar a página de testes publicada e obter aprovação em todos os casos, de
 6. Só então considerar tirar as PRs de draft. Não mesclar nem implantar mudanças de segurança/pagamento antes desses critérios.
 
 **Conclusão em 06/12/2026:** a PR #17 tem CI aprovado no head atual, mas o site publicado continua no `main` de 15/11/2026. QA visual, autenticação ponta a ponta, pedidos, níveis, homologação de pagamentos e validação atual do Supabase continuam pendentes. O projeto não está certificado como completo ou pronto para produção.
+
+
+### Auditoria de continuidade — 13/12/2026
+
+#### Estado confirmado no GitHub
+- Repositório `NANDOBRTV/Conversor-de-moedas` permanece público, ativo e com Pages habilitado. O último push informado pela API do repositório ocorreu em 06/12/2026 às 22:04 UTC. A branch padrão é `main`.
+- PRs abertas confirmadas: #1 (draft), #16 (draft) e #17 (draft). As três estão abertas e o snapshot do GitHub indica mergeable=true; isso não é aprovação técnica nem autorização para merge.
+- PR #17 tem head `283c077b2bf4d959f52f37e81e68a5eb184556b4`, base `main`, e seu run mais recente identificado é o Quality checks #83, concluído com sucesso em 06/12/2026: https://github.com/NANDOBRTV/Conversor-de-moedas/actions/runs/47707768584. Runs #81 e #82 também concluíram com sucesso. O run #83 valida o commit da branch, mas não executa QA visual real do Google Translate.
+- PR #16 continua draft, head atualizado em 22/11/2026; PR #1 continua draft, última atualização observada em 15/11/2026. Não foi feito merge de nenhuma dessas PRs.
+- O commit principal permanece `83432b158dfd580871ae27a59e186f8144844751`. O último workflow de Quality checks observado em `main` foi o run #78, sucesso em 15/11/2026. O último Pages build observado também é de 15/11/2026. O run #83 pertence à branch da PR #17, não à publicação principal.
+
+#### Divergência importante identificada na PR #17
+- A inspeção do diff atual da PR #17 mostrou que a diferença apresentada contra `main` contém apenas este relatório (81 linhas adicionadas). Não há diferença de código de `idiomas.js` ou dos testes no diff atual. Portanto, não é correto descrever a PR #17 como contendo uma nova correção funcional de tradução nesta data: o controlador compartilhado já está presente em `main`, e o head da PR não apresenta alteração funcional adicional contra a base.
+- A existência de `idiomas.js` nas páginas e testes automatizados de inicialização não comprova tradução visual efetiva. Permanecem pendentes teste em navegador real, tradução de conteúdo dinâmico e navegação entre as 13 páginas em Android/desktop.
+
+#### Auditoria funcional, pagamentos e segurança
+- O histórico e o diff disponíveis nesta execução não fornecem nova evidência operacional do Supabase nem das versões atualmente implantadas das Edge Functions. Não afirmo que os estados/versões consultados em novembro continuam iguais em 13/12. O Supabase, RLS, grants, Auth e Render não foram consultados nesta execução; registrar como estado atual não verificado.
+- Não houve nova homologação de cadastro/login/logout, recuperação de sessão, pedidos, convites, aprovação e níveis Comum/Ouro/Diamante/Desenvolvedor.
+- Os bloqueadores documentados nas revisões anteriores — idempotência de checkout, proteção da aprovação de revendedor no checkout e webhook, divergência do fluxo manual com `product_entitlements`, proteção nativa contra senhas vazadas e homologação Stripe/Pix — não têm evidência de resolução nesta execução. Permanecem pendentes; não foram revalidados como estados operacionais atuais.
+- Nenhuma cobrança, sessão de checkout, pedido, migração, deploy, alteração de segredo, permissão, política RLS ou merge foi executado nesta revisão.
+
+#### Alterações e publicação desta rodada
+- Atualizado este relatório na branch `maintenance/language-controller-qa-20261122` para registrar o estado verificado e corrigir a descrição excessiva do escopo atual da PR #17.
+- Nenhum código funcional foi alterado nesta rodada. Nenhuma mudança foi publicada no GitHub Pages ou implantada no Supabase.
+
+**Conclusão em 13/12/2026:** manter PRs #1, #16 e #17 sem merge. A PR #17 está verde no CI, porém seu diff atual é documental, não uma nova correção funcional. O próximo passo útil é executar QA real em navegador para idioma e navegação; em paralelo, reauditar o estado implantado do Supabase/Edge Functions e corrigir os bloqueadores de checkout/licenças em branches isoladas com testes e homologação exclusivamente em modo Stripe test. O site não está certificado como completo ou pronto para produção.
