@@ -547,3 +547,35 @@ Executar a página de testes publicada e obter aprovação em todos os casos, de
 - Nenhum código funcional foi alterado nesta rodada. Nenhuma mudança foi publicada no GitHub Pages ou implantada no Supabase.
 
 **Conclusão em 13/12/2026:** manter PRs #1, #16 e #17 sem merge. A PR #17 está verde no CI, porém seu diff atual é documental, não uma nova correção funcional. O próximo passo útil é executar QA real em navegador para idioma e navegação; em paralelo, reauditar o estado implantado do Supabase/Edge Functions e corrigir os bloqueadores de checkout/licenças em branches isoladas com testes e homologação exclusivamente em modo Stripe test. O site não está certificado como completo ou pronto para produção.
+
+
+### Auditoria automatizada — 20/12/2026
+
+**Estado do repositório e PRs**
+- A branch main permanece no commit 83432b158dfd580871ae27a59e186f8144844751 (base observada nesta comparação).
+- PRs abertas retornadas pela busca: #17 (idiomas), #16 (hardening) e #1 (checkout Stripe de teste). Nenhuma foi mesclada nesta auditoria.
+- A comparação main...maintenance/language-controller-qa-20261122 retornou 9 commits à frente, 0 atrás, com 3 arquivos alterados: RELATORIO-REVISAO-CODIGO.md, idiomas.js e tests/translation-runtime.test.js. Portanto, ao contrário da nota anterior de 13/12, a branch #17 contém sim alterações funcionais no controlador e uma suíte de testes; a afirmação anterior de que a comparação continha somente documentação estava incorreta.
+
+**Revisão do controlador de idioma**
+- A versão da branch carrega o Google Translate apenas quando o idioma efetivo é inglês ou espanhol; em português limpa os cookies de tradução e não carrega o script externo.
+- Inclui identificador no script para evitar carregamento duplicado e registra `data-translation-status=unavailable` em falha de carregamento.
+- A suíte `tests/translation-runtime.test.js` testa o comportamento simulado de português, inglês, seleção de espanhol, detecção automática e a referência ao controlador nas 13 páginas.
+- A comparação confirmou alteração em idiomas.js (+22/-7) e adição de 235 linhas de testes. Os testes são de ambiente simulado/estático; não demonstram tradução visual real do Google, nem cobertura de conteúdo carregado dinamicamente, autenticação ou navegação real.
+- Foi conferido que as 13 páginas listadas carregam uma referência ao idiomas.js. As políticas CSP observadas nas páginas que possuem meta CSP incluem os domínios do Google Translate; quatro páginas não apresentaram meta CSP no trecho consultado. Não foi alterada nenhuma política nesta rodada.
+
+**Segurança e pagamentos**
+- As PRs #16 e #1 permanecem abertas em draft conforme estado retornado pela busca. Não foram mescladas nem implantadas.
+- Nenhum checkout foi criado; nenhuma chave, segredo, permissão, dado ou migração foi alterado. A auditoria operacional do Supabase/Stripe não foi executada nesta rodada, portanto não se afirma estado atual de Edge Functions, credenciais ou banco.
+
+**Alterações desta execução**
+- Foi atualizado somente este relatório na branch de manutenção, para corrigir a descrição histórica da PR #17 e registrar os limites dos testes existentes.
+- Não houve publicação no GitHub Pages nem alteração da branch main.
+
+**Pendências**
+1. Executar/confirmar CI para o head atual da PR #17 (o resultado histórico citado em notas anteriores não deve ser tratado como prova de CI do head atual sem consulta do SHA/run correspondente).
+2. QA em navegador real nas 13 páginas, em português, inglês e espanhol, inclusive conteúdo dinâmico e navegação entre páginas.
+3. Auditoria atualizada do Supabase: RLS, privilégios, Auth e Edge Functions implantadas.
+4. Revisar idempotência de Stripe, aprovação de revendedor em checkout/webhook e fluxo de licenças para pedidos manuais.
+5. Homologar Stripe exclusivamente com chaves de teste, sem cobrança real, antes de qualquer decisão de merge/deploy.
+
+**Conclusão:** PR #17 contém código e testes novos, mas a validação de runtime do tradutor e os testes críticos de autenticação, pedidos, níveis de revendedor, segurança e pagamento continuam pendentes. O site não deve ser declarado completo.
